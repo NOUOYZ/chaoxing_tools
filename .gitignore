@@ -1,0 +1,22 @@
+# 账号与缓存数据（严禁提交）
+cookies/
+data/
+answers/
+logs/
+*.log
+*_cookie.txt
+cookies.json
+accounts.json
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# 编辑器 / 系统
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
