@@ -2,6 +2,8 @@
 
 > chaoxing_tools · 限制、差异与常见坑
 
+[← 返回 README](../README.md) · [命令](COMMANDS.md) · [接口](API.md) · [踩坑](PITFALLS.md)
+
 ## 目录
 
 - [关键坑（血泪教训）](#关键坑血泪教训)
@@ -11,11 +13,13 @@
 ## 关键坑（血泪教训）
 
 
-### ① 交卷返回 `stuStatus=5` 是假成功（最严重）
+<details>
+<summary>① 交卷返回 `stuStatus=5` 是假成功（最严重）</summary>
+
 
 `apply --commit` 可能报告：
 
-```
+```text
 ✅ 交卷成功  服务端返回: {'msg': 'success！', 'answerId': <answerId>,
                           'stuStatus': 5, 'status': True}
 ```
@@ -49,7 +53,11 @@ python3 cx.py list        # 状态应显示「已完成」，不是「待重做�
 
 批阅页能显示分数只说明「答案保存了」，**不代表「卷交了」**。
 
-### ② 换账号时 `login via` 可能读到旧账号
+</details>
+
+<details>
+<summary>② 换账号时 `login via` 可能读到旧账号</summary>
+
 
 Ubuntu 终端是 proot 环境，**看不到 `/data/data`**，所以每次都是读副本
 `data/tmp/via_ck.db`。**这个副本只有重新复制才会更新。**
@@ -58,7 +66,7 @@ Ubuntu 终端是 proot 环境，**看不到 `/data/data`**，所以每次都是�
 
 现在会提示：
 
-```
+```text
 副本复制于 10-22 02:48（180 分钟前）
 ⚠️ 副本已 180 分钟未更新，里面可能是**上一个账号**的 cookie！
 ```
@@ -66,6 +74,9 @@ Ubuntu 终端是 proot 环境，**看不到 `/data/data`**，所以每次都是�
 **正确做法**（复制 + 登录是两步）：
 
 ```bash
+
+</details>
+
 # root shell
 cp /data/data/mark.via/app_webview/Default/Cookies \
    '/sdcard/网课工具/学习通/chaoxing/data/tmp/via_ck.db'
@@ -92,11 +103,13 @@ python3 cx.py login whoami      # 必须核对 puid
 之前是「现有 cookie 有效就一律不覆盖」，导致刚登录新号却被挡下；v3 改成按 uid 自动覆盖，
 v4 又补上了「旧副本不得自动覆盖」的安全边界。
 
-### ③ 刚交完卷马上查分会误报「我的=(空)」
+<details>
+<summary>③ 刚交完卷马上查分会误报「我的=(空)」</summary>
+
 
 `apply --commit --yes` 刚返回「交卷成功」，立刻跑 `std` 可能看到：
 
-```
+```text
 题数: 25   对: 24   错: 1
  1 [错] 正确=D      我的=(空)      中国特色社会主义道路
 ```
@@ -109,40 +122,62 @@ v4 又补上了「旧副本不得自动覆盖」的安全边界。
 
 **真实分数**只认批阅页里每题的 `得 X 分`，`status` 和 `work_detail()['score']` 都拿不到分。
 
-### ④ 已交卷时 `paper` 选项后的 `*` 不可信
+</details>
+
+<details>
+<summary>④ 已交卷时 `paper` 选项后的 `*` 不可信</summary>
+
 
 `*` 是页面回显，可能不是本次提交的答案。**查真实作答请用 `std`。**
 
-### ⑤ 选项是乱序的（randomOptions=true）
+</details>
+
+<details>
+<summary>⑤ 选项是乱序的（randomOptions=true）</summary>
+
 
 同一道题每次打开，A/B/C/D 对应的选项文本都不一样。
 
 **绝对不能直接用字母作答**，必须用**答案文本**反查当前页面的选项。
 
 ```python
+
+</details>
+
 # ❌ 错：批阅页说 A，我就填 A
 # ✅ 对：批阅页说"共产主义"，我在当前页面找"共产主义" → 是 B → 填 B
 ```
 
 `plan` 命令已经处理了这一点（用文本匹配）。
 
-### ⑥ 多选题不能带逗号
+<details>
+<summary>⑥ 多选题不能带逗号</summary>
+
 
 ```python
+
+</details>
+
 # ❌ 错：  "B,C,D"
 # ✅ 对：  "BCD"
 ```
 
 单选题单字母 `A` 无影响，所以**只测单选题看不出这个 bug**。
 
-### ⑦ 批阅页的 times 要取最新
+<details>
+<summary>⑦ 批阅页的 times 要取最新</summary>
+
 
 `std` 默认自动读 `activeIndex`（最新记录索引）。
 如果手动指定 `--times`，要注意那是**第几次作答记录**，不是题号。
 
-### ⑧ 重做接口必须带 `cpi`（这个坑踩了很久）
+</details>
 
-```
+<details>
+<summary>⑧ 重做接口必须带 `cpi`（这个坑踩了很久）</summary>
+
+
+```http
 GET /work/phone/redo
   courseId + classId + cpi + workId + workAnswerId   →  {"msg":"success!","status":1}
   （少 cpi，其它随便怎么组）                          →  {"msg":"重做失败","status":0}
@@ -153,12 +188,20 @@ GET /work/phone/redo
 
 `cx.py redo` 会自动查 `cpi`，一般不用手动传。
 
-### ⑨ 重做不会清零成绩
+</details>
+
+<details>
+<summary>⑨ 重做不会清零成绩</summary>
+
 
 重做只是把作业重新打开，**最终成绩仍保留上一次的分数**。
 实测重做后 `status` 显示「未提交」，但详情页「最终成绩」还是 100。
 
-### ⑩ 「社会主义」和「中国特色社会主义」会撞车
+</details>
+
+<details>
+<summary>⑩ 「社会主义」和「中国特色社会主义」会撞车</summary>
+
 
 同一题里这两个选项互为子串，如果答案文本是「社会主义」，
 早期的「取第一个子串命中」逻辑会匹配错。
@@ -166,12 +209,20 @@ GET /work/phone/redo
 现在 `match_option()` 改为**取长度最接近的候选**，且出现并列歧义时直接放弃
 （标记未解出），不会瞎猜。
 
-### ⑪ 题库必须存「选项文本」，不能只存字母
+</details>
+
+<details>
+<summary>⑪ 题库必须存「选项文本」，不能只存字母</summary>
+
 
 `randomOptions=true` 下选项顺序每轮都变，只存字母等于赌运气。
 `remember(..., texts=[...])` 会同时存文本，`plan` / `solve` 优先用文本重建。
 
-### ⑫ 选项解析：空页面会产出「幽灵题」
+</details>
+
+<details>
+<summary>⑫ 选项解析：空页面会产出「幽灵题」</summary>
+
 
 `fetch_all` 早期无条件 `out.append(q)`。作业已交或参数不对时，
 `doHomeWork` 返回的是空页（实测「导论」返回过 301 个空题），
@@ -180,7 +231,11 @@ GET /work/phone/redo
 现在 `fetch_all` 会校验 `qid` 和 `options` 都存在才收，
 连续 3 次解析失败就停，不再空转 300 次。
 
-### ⑬ `logged_in()` 也踩过 `i.chaoxing.com/base` 的坑
+</details>
+
+<details>
+<summary>⑬ `logged_in()` 也踩过 `i.chaoxing.com/base` 的坑</summary>
+
 
 `cx.py login` 修好之后，`cx.py` 里还留着一份旧实现：
 
@@ -195,12 +250,20 @@ return "passport2.chaoxing.com" not in str(r.url)   # 永远 False
 **同一段逻辑在两个文件里各写一遍，改一处漏一处。**
 现在 `logged_in()` 也改成打 `backclazzdata` 业务接口。
 
-### ⑭ `apply` 的「回写题库 N 条」会虚报
+</details>
+
+<details>
+<summary>⑭ `apply` 的「回写题库 N 条」会虚报</summary>
+
 
 控分时故意答错的题**不入库**，但提示语直接用了「保存成功数」当回写数。
 现在分成两行报：实际回写几条、几条故意错的未入库。
 
-### ⑮ 选项文本是脏的：「A.社会主义已选择」
+</details>
+
+<details>
+<summary>⑮ 选项文本是脏的：「A.社会主义已选择」</summary>
+
 
 页面 `aria-label="选项..."` 返回的原文带字母前缀，当前勾选项还带「已选择」。
 早期 `parse_question` 原样存进 `options[].text`，于是：
@@ -218,12 +281,20 @@ return "passport2.chaoxing.com" not in str(r.url)   # 永远 False
 `text` 干净、`raw_text` 保留原文，需要排查时还能看到页面原貌。
 已有的题库数据也做了一次性清理（25 → 0 条脏数据）。
 
-### ⑯ `paper` 里 `text[2:]` 的兼容切片已删
+</details>
+
+<details>
+<summary>⑯ `paper` 里 `text[2:]` 的兼容切片已删</summary>
+
 
 清洗前那段 `o["text"][2:] if o["text"][:1] == o["choice"]` 是必要的，
 清洗后就变成冗余且危险（正文以字母开头会被误切）。已删除。
 
-### ⑰ 题单解析不完整会被拦截（v4）
+</details>
+
+<details>
+<summary>⑰ 题单解析不完整会被拦截（v4）</summary>
+
 
 当前只支持**选择题 / 判断题（按 A/B 选项渲染）**。填空、主观题没有选项结构，
 旧版会静默跳过；混有这类题的卷面就会出现「页面共 25 题，只解析出 22 题」，
@@ -231,7 +302,7 @@ return "passport2.chaoxing.com" not in str(r.url)   # 永远 False
 
 v4 起 `paper` / `prompt` / `apply` 都直接报错并中止：
 
-```
+```text
 ❌ 答题页解析不完整：页面共 25 题，只解析出 22 题。
    可能包含当前版本不支持的题型（填空题 / 主观题等），或页面结构已变化。
    已中止，避免生成残缺计划或交残缺卷。请先用 paper/prompt 核对题数。
@@ -240,7 +311,11 @@ v4 起 `paper` / `prompt` / `apply` 都直接报错并中止：
 含填空/主观题的作业当前版本**不支持自动作答**，需要人工处理；
 纯选择/判断题作业不受影响。`apply` 还会校验「计划 qid 必须覆盖全部题目」。
 
-### ⑱ 并发 / 快速连点会重复提交（v4 起加写锁）
+</details>
+
+<details>
+<summary>⑱ 并发 / 快速连点会重复提交（v4 起加写锁）</summary>
+
 
 `apply` / `redo` / `login via|browser|import|use` 使用 `data/.cx.lock` 文件锁：
 
@@ -250,6 +325,8 @@ v4 起 `paper` / `prompt` / `apply` 都直接报错并中止：
 
 目的：防止快速连点 `redo` 消耗多次重做机会、或两个 `apply --commit` 并发提交。
 浏览器登录只在保存阶段加锁，不会占着锁等用户登录。
+
+</details>
 
 ## v4 修复摘要（2026-10-22）
 

@@ -3,10 +3,13 @@
 ![License](https://img.shields.io/badge/license-MIT-blue)
 ![Python](https://img.shields.io/badge/python-3.8%2B-3776AB)
 ![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-4B5563)
+![Stars](https://img.shields.io/github/stars/NOUOYZ/chaoxing_tools?style=flat)
+![Last commit](https://img.shields.io/github/last-commit/NOUOYZ/chaoxing_tools)
 
 纯 cookie 驱动的学习通作业工具：读题、作答、交卷、读标准答案、申请重做。不需要抓 App 包。
 
-> ⚠️ **免责声明**：本项目仅供学习与技术研究使用。使用本工具可能违反平台用户协议，账号风险与使用后果由使用者自行承担。请勿用于商业售卖或代刷牟利。
+> [!WARNING]
+> **免责声明**：本项目仅供学习与技术研究使用。使用本工具可能违反平台用户协议，账号风险与使用后果由使用者自行承担。请勿用于商业售卖或代刷牟利。
 
 ## 特性
 

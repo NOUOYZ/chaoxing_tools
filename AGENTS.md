@@ -9,7 +9,7 @@
 ---
 
 ## 一、环境
-```
+```text
 工作目录：/sdcard/网课工具/学习通/chaoxing
 入口：cx.py
 依赖：python3 + requests + pycryptodome
@@ -69,7 +69,7 @@ python3 cx.py login via --force
 
 成功输出：
 
-```
+```text
   从 Via 读到 72 个 chaoxing cookie（明文 72）
   关键 cookie: xxtenc, _uid, vc3, uf, p_auth_token
   验证: 已登录  uid=111111111
@@ -132,7 +132,7 @@ python3 cx.py login whoami    # puid
 
 ## 三、命令清单
 
-```
+```html
 python3 cx.py list
 python3 cx.py inbox    [--course-id <cid>] [--no-detail] [--scores] [--work-answer-id <id>]
 python3 cx.py paper    <courseId> <workId> [enc_task] --class-id <classId> --user-id <uid>
@@ -162,7 +162,7 @@ python3 cx.py redo     <courseId> <workId> [enc_task] --class-id <classId> [--cp
 
 不给任何参数就扫描所有课程，输出每份作业的：
 
-```
+```html
 第一章选择题
   课程: 示例课程A
   状态: 已完成   分数: 100  可重做(剩9次)
@@ -177,7 +177,7 @@ python3 cx.py redo     <courseId> <workId> [enc_task] --class-id <classId> [--cp
 **作业列表接口本身不返回分数。**
 `mooc1-api.chaoxing.com/mooc-ans/work/stu-work` 解析出来只有：
 
-```
+```json
 ['第一章选择题', '已完成', '《（智慧课程）...》', '剩余98小时22分钟']
 ```
 
@@ -223,7 +223,7 @@ python3 cx.py list
 
 输出示例：
 
-```
+```text
 === 课程（1 门）===
   示例课程A   cid=100000001 clz=200000002
 === 待办作业 ===
@@ -287,7 +287,7 @@ python3 cx.py prompt 100000001 300000003 abcdef0123456789abcdef0123456789 \
 
 遇到不认识的题：
 
-```
+```text
 搜索 query = 题干 + 空格 + 选项关键词
 例如："中国共产党从成立之日起 远大理想 共产主义"
 ```
@@ -308,7 +308,7 @@ python3 cx.py solve 100000001 300000003 \
 
 检查输出：
 
-```
+```text
 已解出 25 / 25   未解出 0   故意错 0
 来源: {'local-text': 25}
 ```
@@ -364,7 +364,7 @@ python3 cx.py std 100000001 300000003 \
 
 输出：
 
-```
+```text
 题数: 25   对: 15   错: 10
 错题号: [16, 17, 18, 19, 20, 21, 22, 23, 24, 25]
  1 [对] 正确=A      我的=A      共产主义
@@ -411,7 +411,7 @@ python3 cx.py plan 100000001 300000003 --class-id 200000002
 
 会打印用了哪个来源：
 
-```
+```text
 答案来源: 本地题库（批阅页无数据，作业可能未提交过）
 已生成 plan.json：25/25 题
 ```
@@ -447,7 +447,7 @@ python3 cx.py inbox
 
 `randomOptions = true`，同一题每次打开选项顺序都不同。
 
-```
+```text
 ❌ 批阅页说"正确答案 A" → 直接提交 A
 ✅ 批阅页说"共产主义" → 在当前页面找"共产主义" → 是 B → 提交 B
 ```
@@ -456,7 +456,7 @@ python3 cx.py inbox
 
 ### 坑 2：多选题的格式
 
-```
+```text
 ❌ "B,C,D"    ← 服务端当成无效，判 0 分
 ✅ "BCD"
 ```
@@ -500,7 +500,7 @@ python3 cx.py inbox
 形势与政策 / 中国特色社会主义 / 政治 / 法治 / 思政）时，
 传 `--score` / `--wrong` 直接报错退出：
 
-```
+```text
 ❌ 该课程是政治类（示例课程A），禁止控分。
    命中关键词: 思想道德、法治
 ```
@@ -530,7 +530,7 @@ python3 cx.py inbox
 
 `GET /work/phone/redo` 的参数**必须**是 5 个：
 
-```
+```text
 courseId, classId, cpi, workId, workAnswerId
 ```
 
@@ -572,7 +572,7 @@ courseId, classId, cpi, workId, workAnswerId
 
 **正确做法**：打业务 API
 
-```
+```text
 GET https://mooc1-api.chaoxing.com/mycourse/backclazzdata?view=json&rss=1
 ```
 
@@ -707,7 +707,7 @@ if not checked:
 
 旧代码只说 `URL 缺参数: {...一大串}`，看不出原因。现在会探测一次页面并直说：
 
-```
+```text
 ❌ 无法进入答题页：平台提示「已过时效，不能操作!」——多半是这份作业已过截止时间，或作答窗口未开放
    该作业当前只能查看详情，不能作答。请确认是否已过截止时间。
 ```
@@ -821,7 +821,7 @@ form["source"] = "1"     # 无条件覆盖，不 setdefault
 
 现在流程改成两段：
 
-```
+```text
 apply（不加 --commit）  → 25 题 tempSave=true 全部保存
 apply --commit          → 重新保存一遍 + 最后单独发一次交卷
 ```
@@ -866,7 +866,7 @@ apply --commit          → 重新保存一遍 + 最后单独发一次交卷
 
 `get_cpi()` 原来拿 `courseId` 去比对 `channelList[].key`，而实测返回是：
 
-```
+```text
 key=157769777 cpi=400000004 courseid=None
 key=200000002 cpi=400000004 courseid=None      <- 200000002 是 classId
 ```
@@ -896,7 +896,7 @@ key=200000002 cpi=400000004 courseid=None      <- 200000002 是 classId
 
 `cx.py login accounts` 会把这种号标成：
 
-```
+```text
 ⚠️门户已掉线（API 仍可用），重登可恢复姓名
 ```
 
@@ -910,7 +910,7 @@ key=200000002 cpi=400000004 courseid=None      <- 200000002 是 classId
 
 #### 现象
 
-```
+```text
 保存成功 25 / 失败 0
 正在交卷…
 ✅ 交卷成功  服务端返回: {'msg': 'success！', 'answerId': <answerId>,
@@ -1013,7 +1013,7 @@ os.path.exists('/data/data/mark.via/app_webview/Default/Cookies')  # → False
 
 1. **副本新鲜度**：能 stat 源库时直接比较「副本 mtime vs 源库 mtime」；
    proot 看不到源库时按副本自身年龄判断（`COPY_STALE_MIN = 10` 分钟）。
-```
+```text
 副本复制于 10-22 02:48（180 分钟前）
 ⚠️ 副本已 180 分钟未更新，里面可能是**上一个账号**的 cookie！
 ```
@@ -1048,7 +1048,7 @@ python3 cx.py login whoami     # 必须核对 puid
 
 **现象**：`apply --commit --yes` 刚返回「交卷成功」，立刻跑 `std`：
 
-```
+```text
 题数: 25   对: 24   错: 1
  1 [错] 正确=D      我的=(空)      中国特色社会主义道路
 ```
@@ -1076,7 +1076,7 @@ python3 cx.py login whoami     # 必须核对 puid
 
 **已修**：`cmd_paper` 检测到有题目带 `selected` 时，会先打印一行提示：
 
-```
+```text
 （注：选项后的 * 是页面回显，已交卷时不一定等于本次提交的答案；查真实作答请用 std）
 ```
 
@@ -1088,14 +1088,14 @@ python3 cx.py login whoami     # 必须核对 puid
 填空题、主观题没有 `choose/dxcheck` 选项结构，解析结果 `options=[]`，
 旧版 `fetch_all` 会当空白页跳过；如果卷面混有这类题，就会出现：
 
-```
+```text
 页面共 25 题，只解析出 22 题
 ```
 
 **旧版会继续用 22 题生成计划、保存答案、甚至交卷 → 残缺卷。**
 v4 起在 `load_paper` 做**题单覆盖校验**：进度条 `total` 与实际解析数不一致就中止：
 
-```
+```text
 ❌ 答题页解析不完整：页面共 25 题，只解析出 22 题。
    可能包含当前版本不支持的题型（填空题 / 主观题等），或页面结构已变化。
    已中止，避免生成残缺计划或交残缺卷。请先用 paper/prompt 核对题数。
@@ -1133,7 +1133,7 @@ python3 cx.py list
 
 看到：
 
-```
+```text
 [已完成] 第一章选择题  workId=300000003
 ```
 
@@ -1143,7 +1143,7 @@ python3 cx.py list
 
 ## 八、典型参数（示例课程A · 第一章选择题）
 
-```
+```text
 courseId       100000001
 classId        200000002
 workId         300000003

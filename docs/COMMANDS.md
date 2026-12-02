@@ -2,6 +2,8 @@
 
 > chaoxing_tools · 完整命令参考
 
+[← 返回 README](../README.md) · [命令](COMMANDS.md) · [接口](API.md) · [踩坑](PITFALLS.md)
+
 ## 目录
 
 - [登录 / Cookie](#登录-cookie)
@@ -34,7 +36,7 @@ python3 cx.py login via --force
 
 输出：
 
-```
+```text
 === 从 Via 浏览器读取 cookie ===
   使用已复制的副本: .../data/tmp/via_ck.db
   从 Via 读到 70 个 chaoxing cookie（明文 70）
@@ -46,7 +48,8 @@ python3 cx.py login via --force
 如果不加 `--force`：同账号且旧 cookie 有效时跳过覆盖；换号且来源新鲜时自动覆盖并归档旧号；
 来源是旧副本时拒绝自动覆盖（详见下文「多账号：自动归档」的覆盖策略表）。
 
-> ⚠️ **Via 的 cookie 不会立刻落盘**
+> [!WARNING]
+> **Via 的 cookie 不会立刻落盘**
 >
 > Chromium 内核浏览器把 cookie 存在内存里，要等**页面失焦 / 切后台 / 关闭浏览器**
 > 才写进 `Cookies` 数据库。登录完马上去读，读到的是旧数据。
@@ -134,7 +137,7 @@ python3 cx.py login whoami            # 显示 puid + 姓名 + 课程
 
 实测输出：
 
-```
+```text
 uid          姓名         标签         cookie   保存时间
 ------------------------------------------------------------------------------
 111111111    -          -          32       2026-10-21 13:05:16   ⚠️门户已掉线（API 仍可用），重登可恢复姓名
@@ -143,7 +146,7 @@ uid          姓名         标签         cookie   保存时间
 
 目录结构：
 
-```
+```text
 cookies/
   cookies.json      # 当前生效的登录态
   accounts/
@@ -173,7 +176,7 @@ cookies/
 但 `i.chaoxing.com` 门户已经掉线（访问显示「用户登录」页）。
 这时姓名取不到，列表里会明确标注：
 
-```
+```text
 ⚠️门户已掉线（API 仍可用），重登可恢复姓名
 ```
 
@@ -191,7 +194,7 @@ python3 cx.py login accounts --no-name
 `stu-work` 接口返回的是**全部待办**，不按课程过滤（传假 `courseId` 也返回同样数据）。
 所以 `list` 只请求一次，再按每条作业 `data` URL 里自带的 `courseId` 归位：
 
-```
+```text
 === 待办作业（共 2 份）===
   示例课程A:
     [未提交] 第一章选择题  workId=300000003  enc=1234567890ab
@@ -291,7 +294,7 @@ python3 cx.py inbox --scores   # 慢，每份作业多一次请求，能拿到�
 
 实测输出：
 
-```
+```text
 第一章选择题
   状态: 已完成   分数: 100(批阅页累加)  可重做(剩10次)
 ```
@@ -438,7 +441,7 @@ python3 cx.py inbox
 
 以「示例课程A - 第一章选择题」为例：
 
-```
+```html
 courseId       100000001
 classId        200000002
 workId         300000003
@@ -492,7 +495,7 @@ python3 cx.py solve ... --wrong 8 --out plan.json
 
 `solve` 会打印预估得分，提交前可以先核对：
 
-```
+```text
 已解出 25 / 25   未解出 0   故意错 3
 预估得分: 88.0 / 100.0
 ```

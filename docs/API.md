@@ -2,12 +2,14 @@
 
 > chaoxing_tools · 逆向接口与流程
 
+[← 返回 README](../README.md) · [命令](COMMANDS.md) · [接口](API.md) · [踩坑](PITFALLS.md)
+
 ## 核心接口参考
 
 
 ### 读题
 
-```
+```http
 GET /mooc-ans/work/phone/doHomeWork
   courseId, classId, workId, workAnswerId, knowledgeid=0
   enc, mooc=1, source=0, index=N, checkIntegrity=true
@@ -17,7 +19,7 @@ GET /mooc-ans/work/phone/doHomeWork
 
 ### 保存 / 交卷
 
-```
+```http
 POST /mooc-ans/work/phone/doNormalHomeWorkSubmit?tempSave=true|false
 ```
 
@@ -29,7 +31,7 @@ POST /mooc-ans/work/phone/doNormalHomeWorkSubmit?tempSave=true|false
 
 ### 读标准答案
 
-```
+```http
 GET /mooc-ans/work/phone/selectWorkQuestionYiPiYue
   courseId, classId, workAnswerId, workId
   mooc=, ut=s, isReport=false, times=N, isAccessibility=0, index=1
@@ -50,7 +52,7 @@ GET /mooc-ans/work/phone/selectWorkQuestionYiPiYue
 
 ### 重做
 
-```
+```http
 GET /mooc-ans/work/phone/redo
   workId, classId, courseId, workAnswerId
 ```
