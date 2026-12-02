@@ -23,4 +23,4 @@
 - 新增学习通讨论命令与防重复回复
 - 查询页待办 / 讨论查询
 
-更早版本（v4 ~ v6 修复摘要）见 [docs/PITFALLS.md](docs/PITFALLS.md)，完整历史见 [git 提交历史](https://github.com/NYZ1108/chaoxing_tools/commits/main)。
+更早版本（v4 ~ v6 修复摘要）见 [docs/PITFALLS.md](docs/PITFALLS.md)，完整历史见 [git 提交历史](https://github.com/NOUOYZ/chaoxing_tools/commits/main)。
