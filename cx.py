@@ -3372,12 +3372,18 @@ def _parse_discussion_topics(html):
         body = re.search(r'<p class="stuFont">(.*?)</p>', block, re.S)
         detail = re.search(r"openDetail\('([^']*gettopicdetail[^']*)'\)", block)
         clean = lambda x: re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", x or "")).strip()
+        title_text = clean(title.group(1)) if title else ""
+        content_text = clean(body.group(1)) if body else ""
+        # 教师提问型讨论：题干写在 <h3 class="bt"> 里，正文容器是空的，
+        # 这时把标题当正文，否则 App 拿到的题干是空字符串。
+        if not content_text:
+            content_text = title_text
         out.append({
             "topicId": tid,
             "author": clean(name.group(1)) if name else "",
             "date": clean(date.group(1)) if date else "",
-            "title": clean(title.group(1)) if title else "",
-            "content": clean(body.group(1)) if body else "",
+            "title": title_text,
+            "content": content_text,
             "detailPath": detail.group(1) if detail else "",
         })
     return out
@@ -3434,9 +3440,12 @@ def discussion_detail(s, course, topic_id, me=""):
     url = "https://mooc1.chaoxing.com" + path
     r = robust(s, "get", url, allow_redirects=True)
     html = r.text
-    body = re.search(r'id="topicContent"[^>]*>(.*?)</div>', html, re.S)
+    # topicContent 是 <p>，不是 <div>；教师提问型讨论里它是空的，正文在 h3.bt 里。
+    body = re.search(r'<p[^>]*id="topicContent"[^>]*>(.*?)</p>', html, re.S)
     title = re.search(r'<h3 class="bt ol"[^>]*>(.*?)</h3>', html, re.S)
     clean = lambda x: re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", x or "")).strip()
+    title_text = clean(title.group(1)) if title else (one.get("title") or "")
+    body_text = clean(body.group(1)) if body else ""
     replies = []
     blocks = re.split(r'<div class="SecondDiv[^"]*"[^>]*id="plDiv_(\d+)"', html)
     for i in range(1, len(blocks), 2):
@@ -3450,9 +3459,13 @@ def discussion_detail(s, course, topic_id, me=""):
     if not me:
         me = fetch_realname(s)
     is_user = bool(me) and any((x.get("author") or "").strip() == me for x in replies)
+    # 正文优先：列表里抓到的正文 → 详情页 topicContent → 标题（教师提问型讨论正文为空）。
+    content = (one.get("content") or "").strip()
+    if not content or content.isdigit():
+        content = body_text or title_text
     return {"ok": True, "course": c, "topicId": str(topic_id),
-            "title": clean(title.group(1)) if title else one.get("title", ""),
-            "content": one.get("content") or (clean(body.group(1)) if body else ""),
+            "title": title_text,
+            "content": content,
             "author": one.get("author", ""), "replies": replies,
             "isUserReplied": is_user, "myName": me, "detailUrl": r.url}
 
