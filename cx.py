@@ -1337,7 +1337,12 @@ def work_detail(s, course_id, class_id, work_id, cpi, timeout=25):
     t = r.text
     out = {"url": r.url, "html": t, "error": None}
 
-    if "无效的权限" in t or "3004" in t:
+    # 只在“确实没有作业内容”时才认定是 3004 错误页：
+    # 单看 "3004" 会误伤 —— 题目哈希里随便一段数字都可能命中（如 bf3576765 3004 172a…）。
+    if "无效的权限" in t or "页面已失效" in t or (
+        "questionLi" not in t
+        and re.search(r'(?:"errCode"|\'errCode\'|errCode)\s*[:=]\s*"?3004', t)
+    ):
         out["error"] = "无效的权限 / 页面已失效（3004）"
 
     # 分数：最终成绩<span><i class="custom-style">100</i>分</span>
