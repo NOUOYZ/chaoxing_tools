@@ -1958,6 +1958,25 @@ def apply_plan(s, questions, plan_items, params, temp_save=True,
                 r = {"status": False, "msg": str(e)[:80]}
             if not r.get("status"):
                 return False, str(r.get("msg"))[:80], None
+            # 主观题保存后回读校验：平台有时返回 success 但没落库（翻页游标问题），
+            # 这里发现没写进去就按失败处理，避免交卷时整卷变空。
+            if temp_save:
+                try:
+                    chk = dict(params)
+                    chk["index"] = str(i)
+                    chk["questionId"] = q["qid"]
+                    resp = sess.get(API_BASE + "/work/phone/doHomeWork",
+                                    params=chk, headers=HDRS, timeout=30)
+                    saved_txt = ""
+                    m = re.search(r'name="answer%s(\d+)"[^>]*>(.*?)</textarea>'
+                                  % re.escape(q["qid"]), resp.text, re.S)
+                    if m:
+                        saved_txt = html_lib.unescape(re.sub(r"<[^>]+>", "", m.group(2)))
+                    want = (texts[0] if texts else "").strip()
+                    if want and want not in saved_txt:
+                        return False, "保存未生效（平台未落库该题答案）", None
+                except Exception:
+                    pass
             rec = None
             if not it.get("is_wrong"):
                 rec = (q["stem"], (texts[0] if texts else ""), it["source"], it["conf"], texts)
