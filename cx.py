@@ -705,12 +705,142 @@ def parse_question(html):
         is_multi = bool(re.search(r'name="answers%s"' % re.escape(qid), html))
     else:
         is_multi = False
+    # 主观题 / 填空题：答案录入框是 textarea name="answer{qid}{空序号}"
+    blanks = sorted({int(x) for x in re.findall(
+        r'<textarea[^>]*name="answer%s(\d+)"' % re.escape(qid), html)})
+    # 空白数也可以从隐藏域 blankNum{qid}（形如 "1,"）读到
+    m_bn = re.search(r'name="blankNum%s"[^>]*value="([^"]*)"' % re.escape(qid), html)
+    if not blanks and m_bn:
+        nums = [x for x in re.split(r"[,\s]+", m_bn.group(1)) if x.strip().isdigit()]
+        blanks = list(range(1, len(nums) + 1))
+    is_subjective = (not opts) and (
+        bool(blanks) or any(k in qtype for k in ("简答", "论述", "名词", "材料", "分析"))
+    )
     return {
         "qid": qid, "type": qtype, "stem": stem, "options": opts,
         "selected": sel_val,
         "index": index, "total": total, "multi": is_multi,
+        "blanks": blanks, "subjective": is_subjective,
+        "blankCount": len(blanks) or (1 if is_subjective else 0),
         "fields": get_form_fields(html),
     }
+
+
+def _desktop_question_list(s, course_id, class_id, work_id):
+    """从电脑版作业详情页按顺序取 [(qid, typeName)]。
+
+    手机端 doHomeWork 对主观题只给当前题（翻页要 questionId），
+    但电脑版页面把全部题目都渲染出来了，用它拿完整有序题号最稳。
+    """
+    try:
+        d = work_detail(s, course_id, class_id, work_id,
+                        get_cpi(s, course_id, class_id=class_id))
+    except Exception:
+        return []
+    h = (d or {}).get("html") or ""
+    blocks = list(re.finditer(r'<div[^>]*class="[^"]*questionLi[^"]*"[^>]*>', h))
+    out = []
+    seen = set()
+    for idx, m in enumerate(blocks):
+        end = blocks[idx + 1].start() if idx + 1 < len(blocks) else len(h)
+        block = h[m.start():end]
+        qm = re.search(r'id="question(\d+)"', m.group(0)) or re.search(r'id="question(\d+)"', block)
+        tm = re.search(r'typeName="([^"]+)"', m.group(0)) or re.search(r'typeName="([^"]+)"', block)
+        if not qm:
+            continue
+        qid = qm.group(1)
+        if qid in seen:
+            continue
+        seen.add(qid)
+        out.append((qid, tm.group(1) if tm else ""))
+    return out
+
+
+def parse_desktop_questions(html):
+    """从电脑版 doWork 页面解析全部题目（主观题的录入框也在里面）。
+
+    返回 [{"qid","type","stem","blanks","fields"}]，
+    fields 已合并全局字段与本题的 type/score/blankNum，可直接用于提交。
+    """
+    m = re.search(r'<form[^>]*id="submitForm".*?</form>', html, re.S)
+    scope = m.group(0) if m else html
+    fields = {}
+    for x in re.findall(r'<input[^>]*>', scope):
+        nm = re.search(r'name="([^"]*)"', x)
+        vl = re.search(r'value="([^"]*)"', x)
+        if not nm or not nm.group(1):
+            continue
+        name = nm.group(1)
+        if re.match(r'^(?:type|score|blankNum)\d+$', name):
+            continue
+        fields[name] = vl.group(1) if vl else ""
+    blocks = list(re.finditer(r'<div[^>]*class="[^"]*questionLi[^"]*"[^>]*>', scope))
+    out = []
+    seen = set()
+    for idx, bm in enumerate(blocks):
+        end = blocks[idx + 1].start() if idx + 1 < len(blocks) else len(scope)
+        block = scope[bm.start():end]
+        qm = re.search(r'id="question(\d+)"', bm.group(0)) or re.search(r'id="question(\d+)"', block)
+        if not qm:
+            continue
+        qid = qm.group(1)
+        if qid in seen:
+            continue
+        seen.add(qid)
+        tm = re.search(r'typeName="([^"]+)"', bm.group(0)) or re.search(r'typeName="([^"]+)"', block)
+        qtype = (tm.group(1) if tm else "").strip()
+        stem = ""
+        sm = re.search(r'<h3[^>]*class="[^"]*mark_name[^"]*"[^>]*>(.*?)</h3>', block, re.S)
+        if sm:
+            stem = _strip(sm.group(1))
+            stem = re.sub(r'^\(?[^)]*题\)\s*', '', stem).strip()
+            stem = re.sub(r'^\d+[.、．]\s*', '', stem).strip()
+        if not stem:
+            sm = re.search(r'<span[^>]*class="[^"]*qtContent[^"]*"[^>]*>(.*?)</span>', block, re.S)
+            stem = _strip(sm.group(1)) if sm else ""
+        blanks = sorted({int(x) for x in re.findall(
+            r'name="answerEditor%s(\d+)"' % re.escape(qid), block)})
+        if not blanks:
+            blanks = sorted({int(x) for x in re.findall(
+                r'name="answer%s(\d+)"' % re.escape(qid), block)})
+        tk = re.search(r'name="tiankongsize%s"[^>]*value="([^"]*)"' % re.escape(qid), block)
+        if not blanks and tk and tk.group(1).strip().isdigit():
+            blanks = list(range(1, int(tk.group(1).strip()) + 1))
+        f = dict(fields)
+        at = re.search(r'name="answertype%s"[^>]*value="([^"]*)"' % re.escape(qid), block)
+        if at:
+            f["type%s" % qid] = at.group(1)
+        if blanks:
+            f["blankNum%s" % qid] = ",".join(str(i) for i in blanks) + ","
+        for k in ("type%s" % qid, "score%s" % qid, "blankNum%s" % qid):
+            hm = re.search(r'name="%s"[^>]*value="([^"]*)"' % re.escape(k), block)
+            if hm:
+                f[k] = hm.group(1)
+        out.append({
+            "qid": qid, "type": qtype, "stem": stem, "blanks": blanks,
+            "options": [], "selected": "", "index": idx, "total": len(blocks),
+            "multi": False, "subjective": True,
+            "blankCount": len(blanks) or 1, "fields": f,
+        })
+    return out
+
+
+def fetch_all_by_ids(s, params, ids, timeout=30):
+    """按 questionId 逐题读取（主观题翻页只能靠 questionId）。"""
+    url = API_BASE + "/work/phone/doHomeWork"
+    out = []
+    for pos, qid in enumerate(ids):
+        p = dict(params)
+        p["index"] = str(pos)
+        p["questionId"] = str(qid)
+        try:
+            r = s.get(url, params=p, headers=HDRS, timeout=timeout)
+            q = parse_question(r.text)
+        except Exception:
+            continue
+        if q.get("qid") and (q.get("options") or q.get("blanks")):
+            out.append(q)
+    return out, len(out), False
 
 
 def fetch_all(s, params, max_n=None, sleep=0.0, workers=1):
@@ -723,10 +853,14 @@ def fetch_all(s, params, max_n=None, sleep=0.0, workers=1):
         r = sess.get(url, params=p, headers=HDRS, allow_redirects=True, timeout=30)
         return parse_question(r.text)
 
+    def _ok(q):
+        # 选择题看 options；主观题/填空题看 blanks
+        return bool(q.get("qid")) and bool(q.get("options") or q.get("blanks"))
+
     first = _fetch_one(0, s)
     total = first.get("total")
     out = []
-    if first.get("qid") and first.get("options"):
+    if _ok(first):
         out.append(first)
     if max_n and len(out) >= max_n:
         return out, total, False
@@ -735,7 +869,7 @@ def fetch_all(s, params, max_n=None, sleep=0.0, workers=1):
         bad_streak = 0
         while True:
             q = _fetch_one(i, s)
-            if q.get("qid") and q.get("options"):
+            if _ok(q):
                 out.append(q)
                 bad_streak = 0
             else:
@@ -765,7 +899,7 @@ def fetch_all(s, params, max_n=None, sleep=0.0, workers=1):
         truncated = False
         for i in indexes:
             q = results.get(i) or {}
-            if q.get("qid") and q.get("options"):
+            if _ok(q):
                 out.append(q)
             else:
                 truncated = True
@@ -774,7 +908,7 @@ def fetch_all(s, params, max_n=None, sleep=0.0, workers=1):
     bad_streak = 0
     for i in indexes:
         q = _fetch_one(i, s)
-        if q.get("qid") and q.get("options"):
+        if _ok(q):
             out.append(q)
             bad_streak = 0
         else:
@@ -1016,6 +1150,46 @@ def load_paper(s, course_id, class_id, work_id, enc_task, user_id="", max_n=None
                             "   该作业当前只能查看详情，不能作答。"
                             "请确认是否已过截止时间。" % reason)
     params = dict(q)
+    # 主观题（简答/论述）用电脑版题号列表逐题读取，手机端口令翻页只认 questionId
+    try:
+        _dq = _desktop_question_list(s, course_id, class_id, work_id)
+    except Exception:
+        _dq = []
+    _subjective_hw = any(
+        any(k in (t or "") for k in ("简答", "论述", "名词", "材料", "分析"))
+        for _qid, t in _dq
+    )
+    if _subjective_hw and len(_dq) >= 2:
+        try:
+            _detail = work_detail(s, course_id, class_id, work_id,
+                                  get_cpi(s, course_id, class_id=class_id))
+            _desktop_qs = parse_desktop_questions((_detail or {}).get("html") or "")
+        except Exception:
+            _desktop_qs = []
+        if _desktop_qs:
+            # 手机端提交要的全局字段（enc / workRelationAnswerId 等）从首页取一次
+            try:
+                _p0 = dict(params)
+                _p0["index"] = "0"
+                _r0 = s.get(API_BASE + "/work/phone/doHomeWork", params=_p0,
+                           headers=HDRS, timeout=30)
+                _base = get_form_fields(_r0.text)
+            except Exception:
+                _base = {}
+            for _q in _desktop_qs:
+                _own = dict(_q.get("fields") or {})
+                _f = dict(_own)
+                # 手机端页面字段（enc / workRelationAnswerId 等）优先，避免用电脑版表单里的旧值
+                _f.update(_base)
+                for _k in list(_own):
+                    if _k.startswith(("type", "blankNum")) and _k.endswith(str(_q.get("qid"))):
+                        _f[_k] = _own[_k]
+                _q["fields"] = _f
+            return params, _desktop_qs, None
+        answers, total, truncated = fetch_all_by_ids(
+            s, params, [x[0] for x in _dq])
+        if answers:
+            return params, answers, None
     params["courseId"] = q["courseId"]
     params["classId"] = q["classId"]
     params["workId"] = q["workId"]
@@ -1750,7 +1924,7 @@ def apply_plan(s, questions, plan_items, params, temp_save=True,
     ok, fail = 0, []
     tasks = []
     for i, q in enumerate(questions):
-        if not q.get("options"):
+        if not (q.get("options") or q.get("blanks")):
             continue
         it = by_idx.get(i)
         if not it:
@@ -1765,6 +1939,29 @@ def apply_plan(s, questions, plan_items, params, temp_save=True,
 
     def _one(i, q, it, sess):
         ans_texts = [str(x).strip() for x in (it.get("texts") or []) if str(x).strip()]
+        # 主观题（简答/论述/材料分析等）：没有选项，直接把文本写进 answer{qid}{空号}
+        if q.get("blanks") and not q.get("options"):
+            texts = ans_texts or [""]
+            form = build_form(q["fields"], {})
+            for k2 in ("type%s" % q["qid"], "score%s" % q["qid"], "blankNum%s" % q["qid"]):
+                if k2 in q["fields"]:
+                    form[k2] = q["fields"][k2]
+            for pos, blank_no in enumerate(q["blanks"]):
+                form["answer%s%d" % (q["qid"], blank_no)] = (
+                    texts[pos] if pos < len(texts) else texts[-1]
+                )
+            form["questionId"] = q["qid"]
+            form["index"] = str(i)
+            try:
+                r = submit(sess, form, temp_save=temp_save)
+            except Exception as e:
+                r = {"status": False, "msg": str(e)[:80]}
+            if not r.get("status"):
+                return False, str(r.get("msg"))[:80], None
+            rec = None
+            if not it.get("is_wrong"):
+                rec = (q["stem"], (texts[0] if texts else ""), it["source"], it["conf"], texts)
+            return True, None, rec
         if ans_texts:
             def _nt(x):
                 x = str(x)

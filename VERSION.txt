@@ -1,6 +1,6 @@
-chaoxing_tools 2026-12-06 v20
-基于 v19
+chaoxing_tools 2026-12-08 v21
+基于 v20
 本轮改动:
-- 修复教师提问型讨论的题干读成空/数字：正文容器 topicContent 为空时改用 h3.bt 标题当题干
-- 修复讨论详情正文解析：topicContent 是 <p> 而非 <div>，不再把后续页面内容误抓进正文
-- 保持 v19 的提交参数与功能逻辑不变
+- 适配主观题（简答题/论述题）：电脑版页面解析全部题目，手机端口径逐题写入
+- 新增 parse_desktop_questions / fetch_all_by_ids，主观题空位按 answer{qid}{n} 提交
+- paper/prompt/apply 对主观题同样可用；保持 v20 的选择题逻辑不变
