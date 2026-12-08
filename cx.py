@@ -891,6 +891,14 @@ def parse_desktop_questions(html):
         m_right = re.search(r'class="[^"]*rightAnswerContent[^"]*"[^>]*>(.*?)</(?:span|div)>',
                             block, re.S)
         right_text = _strip(m_right.group(1)) if m_right else ""
+        # 未作答的主观题：平台把参考答案塞进了「我的答案」位置，并带「正确答案：」前缀。
+        # 这种不能当成学生的交卷选择，否则前端会把参考答案显示成“交卷选择”。
+        if mine_text.startswith("正确答案") or "正确答案：" in mine_text[:12]:
+            ref = re.sub(r'^\s*正确答案[：:]\s*', '', mine_text).strip()
+            if ref and not right_text:
+                right_text = ref
+            mine_text = ""
+        mine_text = re.sub(r'^\s*我的答案[：:]\s*', '', mine_text).strip()
         out.append({
             "qid": qid, "type": qtype, "stem": stem, "blanks": blanks,
             "selected": "".join(re.findall(r"[A-Z]", mine_text)) or "",
