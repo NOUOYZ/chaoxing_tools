@@ -2182,7 +2182,7 @@ def commit_work(s, questions, params, timeout=60, enc_task="", user_id="",
 
     返回 (成功与否, 服务端原始响应或说明)。
     """
-    qs = [q for q in questions if q.get("options")]
+    qs = [q for q in questions if q.get("options") or q.get("blanks")]
     if not qs:
         return False, {"msg": "没有可用于交卷的题目"}
 
@@ -2207,13 +2207,26 @@ def commit_work(s, questions, params, timeout=60, enc_task="", user_id="",
         )
         fresh = parse_question(fresh_r.text)
         if (fresh.get("qid") == str(last.get("qid"))
-                and fresh.get("options")):
+                and (fresh.get("options") or fresh.get("blanks"))):
             last = fresh
     except Exception:
         pass
     val = answers.get(last["qid"]) or answers.get(str(last["qid"])) or ""
-    form = build_form(last["fields"], {last["qid"]: val},
-                      multi_qids=[last["qid"]] if last.get("multi") else None)
+    if last.get("blanks") and not last.get("options"):
+        # 主观题：把文本塞进 answer{qid}{空号}，不能用选项字母那套
+        texts = [str(x) for x in val] if isinstance(val, (list, tuple)) else ([str(val)] if val else [])
+        form = build_form(last["fields"], {})
+        for _k in ("type%s" % last["qid"], "score%s" % last["qid"],
+                   "blankNum%s" % last["qid"]):
+            if _k in (last.get("fields") or {}):
+                form[_k] = last["fields"][_k]
+        for _pos, _blank in enumerate(last["blanks"]):
+            form["answer%s%d" % (last["qid"], _blank)] = (
+                texts[_pos] if _pos < len(texts) else (texts[-1] if texts else "")
+            )
+    else:
+        form = build_form(last["fields"], {last["qid"]: val},
+                          multi_qids=[last["qid"]] if last.get("multi") else None)
     form["questionId"] = last["qid"]
     page_index = last.get("index")
     # 用页面进度条给出的真实页号（0-based），不要用 len(qs)-1：
@@ -3274,7 +3287,7 @@ def _commit_only(args):
     for it in items:
         qid = it.get("qid")
         if qid and str(qid) != str(last.get("qid")):
-            ans_map[str(qid)] = "".join(sorted(it.get("letters") or []))
+            ans_map[str(qid)] = (it.get("texts") or []) if (it.get("texts") and not it.get("letters")) else "".join(sorted(it.get("letters") or []))
     ans_map[str(last.get("qid"))] = val
     cok, cresp = commit_work(
         s, [last], params, enc_task=args.enc_task,
@@ -3388,7 +3401,7 @@ def cmd_apply(args):
         for it in items:
             qid = it.get("qid")
             if qid:
-                ans_map[str(qid)] = "".join(sorted(it.get("letters") or []))
+                ans_map[str(qid)] = (it.get("texts") or []) if (it.get("texts") and not it.get("letters")) else "".join(sorted(it.get("letters") or []))
         cok, cresp = commit_work(
             s, qs, params, enc_task=args.enc_task,
             user_id=args.user_id, answers=ans_map)
@@ -3448,7 +3461,7 @@ def cmd_apply(args):
         for it in items:
             qid = it.get("qid")
             if qid:
-                ans_map[str(qid)] = "".join(sorted(it.get("letters") or []))
+                ans_map[str(qid)] = (it.get("texts") or []) if (it.get("texts") and not it.get("letters")) else "".join(sorted(it.get("letters") or []))
         cok, cresp = commit_work(
             s, qs, params, enc_task=args.enc_task,
             user_id=args.user_id, answers=ans_map)

@@ -1,6 +1,6 @@
-chaoxing_tools 2026-12-08 v21
-基于 v20
+chaoxing_tools 2026-12-08 v22
+基于 v21
 本轮改动:
-- 适配主观题（简答题/论述题）：电脑版页面解析全部题目，手机端口径逐题写入
-- 新增 parse_desktop_questions / fetch_all_by_ids，主观题空位按 answer{qid}{n} 提交
-- paper/prompt/apply 对主观题同样可用；保持 v20 的选择题逻辑不变
+- 修复主观题交卷：commit_work 支持只有空位、没有选项的题目
+- 主观题交卷表单按 answer{qid}{空号} 提交，answer 表支持文本列表
+- 保持 v21 的读题与逐题保存逻辑不变
