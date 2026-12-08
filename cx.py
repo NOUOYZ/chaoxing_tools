@@ -853,6 +853,10 @@ def parse_desktop_questions(html):
         seen.add(qid)
         tm = re.search(r'typeName="([^"]+)"', bm.group(0)) or re.search(r'typeName="([^"]+)"', block)
         qtype = (tm.group(1) if tm else "").strip()
+        if not qtype:
+            # 批阅详情页有时没有 typeName，退回看题干前的 '(简答题)' 标记
+            tm2 = re.search(r'class="[^"]*colorShallow[^"]*"[^>]*>\(([^)]+)\)', block)
+            qtype = tm2.group(1).strip() if tm2 else ""
         stem = ""
         sm = re.search(r'<h3[^>]*class="[^"]*mark_name[^"]*"[^>]*>(.*?)</h3>', block, re.S)
         if sm:
@@ -880,8 +884,19 @@ def parse_desktop_questions(html):
             hm = re.search(r'name="%s"[^>]*value="([^"]*)"' % re.escape(k), block)
             if hm:
                 f[k] = hm.group(1)
+        # 批阅页会带出「我的答案 / 正确答案」区块，主观题是整段文字
+        m_mine = re.search(r'class="[^"]*stuAnswerContent[^"]*"[^>]*>(.*?)</(?:span|div)>',
+                           block, re.S)
+        mine_text = _strip(m_mine.group(1)) if m_mine else ""
+        m_right = re.search(r'class="[^"]*rightAnswerContent[^"]*"[^>]*>(.*?)</(?:span|div)>',
+                            block, re.S)
+        right_text = _strip(m_right.group(1)) if m_right else ""
         out.append({
             "qid": qid, "type": qtype, "stem": stem, "blanks": blanks,
+            "selected": "".join(re.findall(r"[A-Z]", mine_text)) or "",
+            "selectedTexts": [mine_text] if mine_text else [],
+            "correct": "".join(re.findall(r"[A-Z]", right_text)) or "",
+            "correctText": right_text,
             "options": [], "selected": "", "index": idx, "total": len(blocks),
             "multi": False, "subjective": True,
             "blankCount": len(blanks) or 1, "fields": f,
