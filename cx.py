@@ -1370,6 +1370,22 @@ def read_paper_for_app(s, course_id, class_id, work_id, enc_task="", user_id="",
             return {"params": {}, "questions": rqs, "err": None,
                     "reviewOnly": True, "activeHint": False,
                     "title": title, "courseName": course_name}
+        # 主观题批阅页没有选项，load_review_questions 解不出来；
+        # 退回按详情页解析（只读展示题干与已存答案）。
+        try:
+            _d = work_detail(s, str(course_id), str(class_id), str(work_id),
+                             str(cpi)) or {}
+            _qs = parse_desktop_questions(_d.get("html") or "")
+            if _qs:
+                for _q in _qs:
+                    _q["review_only"] = True
+                    _q["subjective"] = True
+                    _q["blankCount"] = len(_q.get("blanks") or []) or 1
+                return {"params": {}, "questions": _qs, "err": None,
+                        "reviewOnly": True, "activeHint": False,
+                        "title": title, "courseName": course_name}
+        except Exception:
+            pass
 
     active_hint = "/mooc2/work/dowork" in wd_url
     if active_hint:
