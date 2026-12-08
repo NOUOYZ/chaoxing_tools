@@ -756,6 +756,70 @@ def _desktop_question_list(s, course_id, class_id, work_id):
     return out
 
 
+def parse_desktop_form(html):
+    """解析电脑版答题页的 submitForm（整卷提交用）。
+
+    返回 (action, fields, qids)；不是可作答页面时 action 为空。
+    """
+    m = re.search(r'<form[^>]*id="submitForm".*?</form>', html, re.S)
+    if not m:
+        return "", {}, []
+    f = m.group(0)
+    am = re.search(r'<form[^>]*action="([^"]*)"', f)
+    action = am.group(1) if am else ""
+    fields = {}
+    for x in re.findall(r'<input[^>]*>', f):
+        nm = re.search(r'name="([^"]*)"', x)
+        vl = re.search(r'value="([^"]*)"', x)
+        if nm and nm.group(1):
+            fields[nm.group(1)] = html_lib.unescape(vl.group(1)) if vl else ""
+    for name, val in re.findall(
+            r'<textarea[^>]*name="([^"]+)"[^>]*>(.*?)</textarea>', f, re.S):
+        fields[name] = html_lib.unescape(re.sub(r"<[^>]+>", "", val))
+    qids = re.findall(r'<div[^>]*id="question(\d+)"', f)
+    if not qids:
+        qids = re.findall(r'id="question(\d+)"', f)
+    return action, fields, qids
+
+
+def save_paper_desktop(s, course_id, class_id, work_id, answers,
+                       submit=False, timeout=60):
+    """整卷一次性保存/提交（与网页端“暂时保存 / 提交”同一条路）。
+
+    主观题的录入框有两种命名：answerEditor{qid}{空号}（简答）和
+    answer{qid}（论述/材料题），这里按页面实际字段名填。
+    """
+    d = work_detail(s, course_id, class_id, work_id,
+                    get_cpi(s, course_id, class_id=class_id))
+    html = (d or {}).get("html") or ""
+    action, fields, qids = parse_desktop_form(html)
+    if not action:
+        return {"status": False, "msg": "当前不是可作答页面（可能已交卷或未开放）"}
+    fields = dict(fields)
+    for qid in qids:
+        val = answers.get(str(qid))
+        if val is None:
+            continue
+        texts = list(val) if isinstance(val, (list, tuple)) else [str(val)]
+        texts = [str(x) for x in texts]
+        key1 = "answer%s" % qid
+        key2 = "answerEditor%s1" % qid
+        if key1 in fields:
+            fields[key1] = texts[0]
+        elif key2 in fields:
+            fields[key2] = texts[0]
+    fields["pyFlag"] = "" if submit else "1"
+    fields["answerwqbid"] = ",".join(qids) + ","
+    url = API_BASE + action + "&ua=pc&formType=post&saveStatus=1&version=1"
+    if not submit:
+        url += "&pyFlag=1"
+    r = s.post(url, data=fields, headers=HDRS, timeout=timeout)
+    try:
+        return r.json()
+    except Exception:
+        return {"status": False, "msg": "非 JSON 响应: " + r.text[:200]}
+
+
 def parse_desktop_questions(html):
     """从电脑版 doWork 页面解析全部题目（主观题的录入框也在里面）。
 
@@ -3433,6 +3497,59 @@ def cmd_apply(args):
         _progress("failed", fmsg[:200])
         print("❌ 交卷失败: %s" % fmsg[:200])
         return 3
+
+    # 主观题：改用电脑版整卷表单保存，绕开手机端逐题翻页游标问题
+    _subjective = any((q.get("subjective") or (q.get("blanks") and not q.get("options")))
+                      for q in qs)
+    if _subjective:
+        ans_map = {}
+        for it in items:
+            qid = str(it.get("qid") or "")
+            if not qid:
+                continue
+            texts = [str(x).strip() for x in (it.get("texts") or []) if str(x).strip()]
+            if texts:
+                ans_map[qid] = texts
+        print()
+        print("整卷保存（电脑版表单，一次提交 %d 题）…" % len(ans_map))
+        _commit_only = bool(getattr(args, "commit_only", False))
+        resp = save_paper_desktop(s, args.course_id, args.class_id,
+                                  args.work_id, ans_map,
+                                  submit=False) if not _commit_only else {"status": True}
+        okd = bool(resp.get("status"))
+        print("保存返回: %s" % str(resp)[:160])
+        _progress("saved" if okd else "failed",
+                  "答案已保存" if okd else "保存失败")
+        if not okd:
+            print("❌ 整卷保存失败")
+            return 1
+        # 回读校验：随意抽最后一题确认非空
+        try:
+            chk = work_detail(s, args.course_id, args.class_id, args.work_id,
+                              get_cpi(s, args.course_id, class_id=args.class_id))
+            _, cf, cq = parse_desktop_form((chk or {}).get("html") or "")
+            filled = sum(1 for q in cq
+                         if ((cf.get("answer%s" % q) or "").strip()
+                             or (cf.get("answerEditor%s1" % q) or "").strip()))
+            print("回读校验：%d/%d 题有答案" % (filled, len(cq)))
+            if filled < len(ans_map):
+                print("❌ 回读校验未通过，暂不交卷")
+                return 2
+        except Exception as e:
+            print("回读校验异常（忽略）: %s" % str(e)[:60])
+        if args.commit:
+            print()
+            print("正在提交（整卷表单）…")
+            resp2 = save_paper_desktop(s, args.course_id, args.class_id,
+                                       args.work_id, ans_map, submit=True)
+            print("提交返回: %s" % str(resp2)[:160])
+            if resp2.get("status"):
+                print("✅ 提交成功")
+                _progress("done", "已提交")
+                return 0
+            print("❌ 提交失败")
+            return 3
+        return 0
 
     done = [0]
 
